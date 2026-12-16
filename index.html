@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="robots" content="noindex">
+<title>Grip recording</title>
+<style>
+:root{--bg:#f5f6f3;--card:#fff;--ink:#17211f;--soft:#5a6764;--line:#d5dbd7;--go:#0c6b5e;--goink:#fff;--hand:#e9a27c;--handline:#a85f3b;--phone:#2b3735;--key:#8b9a96;--warn:#8a4b00;--warnbg:#fff1dc}
+@media(prefers-color-scheme:dark){:root{--bg:#111716;--card:#1b2322;--ink:#eef3f1;--soft:#a5b2ae;--line:#33403d;--go:#5cc1b1;--goink:#08211d;--phone:#0a0e0d;--key:#71817d;--warn:#ffcf94;--warnbg:#3a2a12}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:480px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 18px max(28px,env(safe-area-inset-bottom))}
+h1{font-size:27px;line-height:1.15;margin:6px 0 10px;letter-spacing:-.01em;text-wrap:balance}
+p{margin:0 0 12px}.soft{color:var(--soft)}.small{font-size:15px}
+label,legend{display:block;font-weight:600;margin:16px 0 6px;padding:0}
+fieldset{border:0;padding:0;margin:0}
+input[type=text],select,textarea{width:100%;font:17px/1.4 system-ui,sans-serif;padding:12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+button{font:600 17px system-ui,sans-serif;min-height:52px;width:100%;border-radius:12px;border:1.5px solid var(--go);background:var(--go);color:var(--goink);margin-top:10px;padding:10px 16px;touch-action:manipulation}
+button.alt{background:transparent;color:var(--go)}
+button:disabled{opacity:.45}
+.seg{display:flex;gap:8px;flex-wrap:wrap}.seg label{flex:1 1 40%;margin:0;font-weight:500}
+.seg input{position:absolute;opacity:0}.seg span{display:block;text-align:center;padding:12px 8px;border:1.5px solid var(--line);border-radius:10px;background:var(--card)}
+.seg input:checked+span{border-color:var(--go);box-shadow:inset 0 0 0 1.5px var(--go);font-weight:650}
+.seg input:focus-visible+span{outline:3px solid var(--go);outline-offset:2px}
+.check{display:flex;gap:10px;font-weight:500;align-items:flex-start}.check input{width:22px;height:22px;margin:1px 0 0;flex:none}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:4px 0 14px}.bar i{display:block;height:100%;background:var(--go)}
+.pics{display:flex;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 14px}.pics svg{flex:1;min-width:0;height:190px}
+.say{font-size:22px;line-height:1.3;font-weight:600;margin:4px 0 10px;overflow-wrap:break-word}
+textarea{height:92px;resize:none}
+.note{background:var(--warnbg);color:var(--warn);padding:10px 12px;border-radius:10px;margin:10px 0}
+ol,ul{padding-left:22px;margin:0 0 14px}li{margin:5px 0}
+.done li{list-style:none;margin-left:-22px;display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:8px 0}
+</style>
+</head>
+<body><main id="app"></main>
+<script>
+"use strict";
+const SENTENCES=["the quick brown fox jumps over the lazy dog","my watch fell in the water near the old bridge","please call me back when you get a chance today","we are going to the beach this weekend if it is sunny"];
+const GRIPS={right:"Right thumb",left:"Left thumb",two:"Two thumbs",index:"Index finger"};
+const BODY={sit:"Sitting, phone in your hand",table:"Sitting, phone flat on a table",back:"Lying on your back"};
+const ROUNDS=[["sit","right"],["sit","left"],["sit","two"],["sit","index"],["table","index"],["back","right"],["back","left"],["back","two"],["back","index"],["sit","usual"]].map((r,i)=>({id:i+1,body:r[0],grip:r[1]}));
+const HOW={right:"Hold the phone in your right hand. Type only with your right thumb.",left:"Hold the phone in your left hand. Type only with your left thumb.",two:"Hold the phone in both hands. Type with both thumbs.",index:"Hold the phone in one hand. Type with the index finger of the other hand.",usual:"Hold the phone and type the way you normally do.",table:"Leave the phone on the table. Type with one index finger."};
+const MIN_LETTERS=120,MIN_SPACES=15,REST_S=10,KEY="grip-recorder-2";
+const app=document.getElementById("app");
+let S=load();
+function load(){try{return JSON.parse(localStorage.getItem(KEY))}catch{return null}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch{return false}}
+function show(h){app.innerHTML=h;scrollTo(0,0)}
+const $=q=>app.querySelector(q);
+const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const draw=()=>mix(["sit","table","back"]).flatMap(b=>mix(ROUNDS.filter(r=>r.body===b))).map(r=>r.id);
+const order=()=>S.order.map(id=>ROUNDS.find(r=>r.id===id));
+const good=id=>S.attempts.some(a=>a.round===id&&a.status==="ok");
+const title=r=>r.id===0?"Practice":r.grip==="usual"?"Your usual grip":GRIPS[r.grip];
+
+function pic(r){
+  const g=r.body==="table"?"index":r.grip,sk='fill="var(--hand)" stroke="var(--handline)" stroke-width="2" stroke-linejoin="round"';
+  const keys=[0,1,2,3].map(y=>[0,1,2,3,4].map(x=>`<rect x="${51+x*12}" y="${100+y*12}" width="9" height="8" rx="2" fill="var(--key)"/>`).join("")).join("");
+  const phone=`<rect x="44" y="22" width="72" height="136" rx="10" fill="var(--phone)"/><rect x="49" y="30" width="62" height="64" rx="3" fill="var(--card)" opacity=".85"/>${keys}`;
+  const RT=`<path d="M152 190C150 160 140 140 122 128C113 121 101 117 97 123C93 130 103 135 110 141C118 149 119 168 122 190Z" ${sk}/>`;
+  const flip=s=>`<g transform="translate(160 0) scale(-1 1)">${s}</g>`;
+  const IDX=`<path d="M158 190C150 168 138 152 106 128C100 123 92 126 95 133C100 142 118 154 124 168C127 176 127 184 128 190Z" ${sk}/>`;
+  const HOLD=`<path d="M6 190C10 150 18 120 32 96C38 88 50 88 50 96C50 102 46 106 46 116L46 158C44 170 42 180 42 190Z" ${sk}/>`;
+  let front="",back="";
+  if(g==="right")front=RT;else if(g==="left")front=flip(RT);else if(g==="two")front=RT+flip(RT);
+  else if(g==="index"){front=IDX;if(r.body!=="table")back=HOLD}
+  else front=`<circle cx="80" cy="62" r="21" fill="var(--go)"/><text x="80" y="71" text-anchor="middle" font-size="27" font-weight="700" fill="var(--goink)">?</text>`;
+  const ln='fill="none" stroke="var(--ink)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"',th='fill="none" stroke="var(--soft)" stroke-width="4" stroke-linecap="round"',ph='stroke="var(--go)" stroke-width="7" stroke-linecap="round"';
+  const bodies={
+    sit:`<path d="M42 60V170M42 125H92V170" ${th}/><circle cx="66" cy="38" r="14" fill="var(--ink)"/><path d="M62 64V114H104V166H116M62 74L82 94L104 84" ${ln}/><path d="M106 88L114 70" ${ph}/>`,
+    table:`<path d="M30 60V170M30 125H76V170M94 98H154M146 98V170" ${th}/><circle cx="54" cy="38" r="14" fill="var(--ink)"/><path d="M50 64V114H90V166H102M50 74L76 92L112 88" ${ln}/><path d="M112 93H136" ${ph}/>`,
+    back:`<path d="M8 140H152M12 140V160M148 140V160" ${th}/><rect x="10" y="118" width="32" height="16" rx="7" fill="var(--soft)"/><circle cx="32" cy="104" r="14" fill="var(--ink)"/><path d="M54 122H104L120 100L138 128M58 120L66 82L50 66" ${ln}/><path d="M36 66L56 58" ${ph}/>`};
+  return `<div class="pics"><svg viewBox="0 10 160 180" role="img" aria-label="${BODY[r.body]}">${bodies[r.body]}</svg><svg viewBox="0 10 160 180" role="img" aria-label="${title(r)}">${back}${phone}${front}</svg></div>`;
+}
+function seg(name,opts){return `<div class="seg">${Object.entries(opts).map(([v,t])=>`<label><input type="radio" name="${name}" value="${v}"><span>${t}</span></label>`).join("")}</div>`}
+const val=n=>(app.querySelector(`input[name=${n}]:checked`)||{}).value;
+
+function start(){
+  show(`<h1>Record how you hold your phone</h1><p>You type the same four sentences in 10 positions. It takes about 20 minutes, and the page shows you each one. You need a chair, a table, and a bed or couch.</p>
+  <fieldset><legend>Which hand do you write with?</legend>${seg("handed",{right:"Right",left:"Left"})}</fieldset>
+  <label class="check"><input type="checkbox" id="kb"><span>The keyboard you were asked to use is on and set to English</span></label>
+  <p class="note" id="err" role="alert" hidden></p><button id="go">Start with a practice round</button>
+  <p class="soft small" style="margin-top:14px">This page keeps your answers, the times and the number of letters. It does not keep what you type, and it sends nothing by itself. The keyboard records as it normally does.</p>`);
+  app.querySelectorAll("input").forEach(x=>x.addEventListener("input",()=>{const e=$("#err");if(e)e.hidden=true}));
+  $("#go").onclick=()=>{
+    const miss=!val("handed")?"Choose the hand you write with.":!$("#kb").checked?"Switch to the keyboard you were asked to use, then tick the box.":"";
+    if(miss){$("#err").textContent=miss;$("#err").hidden=false;return}
+    S={format:2,handed:val("handed"),tz_offset_min:-new Date().getTimezoneOffset(),system:/iPhone|iPad/.test(navigator.userAgent)?"ios":/Android/.test(navigator.userAgent)?"android":"other",started_ms:Date.now(),practised:false,order:draw(),attempts:[]};
+    S.saved=save();next();
+  };
+}
+function next(){
+  if(!S.practised)return brief({id:0,body:"sit",grip:"usual"});
+  const r=order().find(r=>!good(r.id)&&!S.attempts.some(a=>a.round===r.id&&a.status==="skipped"));
+  r?brief(r):finish();
+}
+function head(r){
+  if(!r.id)return `<p class="soft small">Practice, not used</p>`;
+  const n=order().indexOf(r);return `<p class="soft small" style="margin:0">Position ${n+1} of 10</p><div class="bar"><i style="width:${n*10}%"></i></div>`;
+}
+function brief(r){
+  const how=r.body==="table"?HOW.table:HOW[r.grip];
+  show(`${head(r)}<h1>${title(r)}</h1>${pic(r)}<p><b>${BODY[r.body]}.</b> ${how}</p><p class="soft">Keep this position until all four sentences are done. Type at your normal speed and don't tap word suggestions.</p>
+  <button id="go" disabled>Get into position</button>${r.id?'<button class="alt" id="skip">I can\'t do this one</button>':""}`);
+  let left=REST_S;const b=$("#go");
+  const t=setInterval(()=>{if(!b.isConnected)return clearInterval(t);left--;if(left<=0){clearInterval(t);b.disabled=false;b.textContent="I'm in position"}else b.textContent=`Get into position (${left})`},1000);
+  b.onclick=()=>type(r);
+  if(r.id)$("#skip").onclick=()=>{S.attempts.push({round:r.id,body:r.body,grip:r.grip,status:"skipped",at_ms:Date.now()});save();next()};
+}
+function type(r){
+  const a={round:r.id,body:r.body,grip:r.grip,shown_ms:Date.now(),focus_ms:null,first_input_ms:null,last_input_ms:null,end_ms:null,sentence_ms:[],letters:0,spaces:0,deletes:0,multi_char_inserts:0,keyboard_closed:0,left_page:0};
+  show(`<p class="soft small" style="margin:0" id="n">Sentence 1 of 4</p><p class="say" id="s"></p><textarea id="t" aria-labelledby="s" enterkeyhint="next" placeholder="Tap here and type"></textarea><p class="soft small" id="tip" role="status" style="margin-top:8px">Press Enter after each sentence.</p>`);
+  let i=0,from=0,over=false,prev="";const t=$("#t");$("#s").textContent=SENTENCES[0];
+  const away=()=>{if(document.hidden&&!over)a.left_page++};document.addEventListener("visibilitychange",away);
+  t.onfocus=()=>{a.focus_ms??=Date.now()};
+  t.onblur=()=>{if(!over){a.keyboard_closed++;$("#tip").textContent="The keyboard closed. Tap the box and carry on in the same position."}};
+  t.onpaste=e=>e.preventDefault();
+  t.oninput=()=>{
+    const now=Date.now(),v=t.value,d=v.length-prev.length;a.first_input_ms??=now;a.last_input_ms=now;
+    if(d<0){a.deletes++;from=Math.min(from,v.length)}else if(d>1)a.multi_char_inserts++;
+    prev=v;
+    const nl=v.indexOf("\n",from);if(nl<0)return;
+    if(v.slice(from,nl).trim().length<SENTENCES[i].length*.7){$("#tip").textContent="That looks short. Finish the sentence, then press Enter.";const p=v.slice(0,nl)+v.slice(nl+1);t.value=p;prev=p;t.setSelectionRange(p.length,p.length);return}
+    a.sentence_ms.push(now);from=nl+1;i++;
+    if(i<SENTENCES.length){$("#s").textContent=SENTENCES[i];$("#n").textContent=`Sentence ${i+1} of 4`;$("#tip").textContent="Press Enter after each sentence.";t.scrollTop=t.scrollHeight;return}
+    over=true;a.letters=(v.match(/\p{L}/gu)||[]).length;a.spaces=(v.match(/ /g)||[]).length;
+    t.blur();t.value="";a.end_ms=Date.now();document.removeEventListener("visibilitychange",away);review(r,a);
+  };
+}
+function review(r,a){
+  if(!r.id){S.practised=true;save();show(`<h1>Practice done</h1><p>Every position works the same way. The keyboard stays closed for 10 seconds between positions.</p><button id="go">Go to the first position</button>`);$("#go").onclick=next;return}
+  const short=a.letters<MIN_LETTERS||a.spaces<MIN_SPACES,ask=r.grip==="index"&&r.body!=="table";
+  show(`${head(r)}<h1>Sentences done</h1>${short?`<p class="note">There was too little typing to use this one. Please repeat it.</p>`:""}
+  ${ask?`<fieldset><legend>Which hand held the phone?</legend>${seg("hold",{left:"Left hand",right:"Right hand"})}</fieldset>`:""}
+  ${r.grip==="usual"?`<fieldset><legend>How did you type?</legend>${seg("used",GRIPS)}</fieldset>`:""}
+  ${r.body==="table"?`<fieldset><legend>Which finger did you use?</legend>${seg("finger",{right:"Right index",left:"Left index"})}</fieldset>`:""}
+  <p style="margin-top:16px">Did you keep the same grip and position all the way through?</p><p class="note" id="err" role="alert" hidden></p>
+  ${short?"":'<button id="yes">Yes, continue</button>'}<button class="${short?"":"alt"}" id="redo">${short?"Repeat this position":"No, repeat this position"}</button>`);
+  const keep=st=>{a.status=st;a.holding_hand=val("hold")||(r.body==="table"?"none":r.grip==="two"?"both":r.grip==="right"||r.grip==="left"?r.grip:null);a.used_grip=val("used")||(r.grip==="usual"?null:r.grip);a.finger=val("finger")||null;S.attempts.push(a);save()};
+  if(!short)$("#yes").onclick=()=>{if((ask&&!val("hold"))||(r.grip==="usual"&&!val("used"))||(r.body==="table"&&!val("finger"))){$("#err").textContent="Answer the question above first.";$("#err").hidden=false;return}keep("ok");next()};
+  $("#redo").onclick=()=>{keep(short?"too_short":"mixed");brief(r)};
+}
+function finish(){
+  S.finished_ms??=Date.now();save();
+  const n=ROUNDS.filter(r=>good(r.id)).length,d=new Date(S.started_ms),two=x=>String(x).padStart(2,"0"),name=`grip_${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}_${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}.json`,body=JSON.stringify(S,null,1);
+  show(`<h1>${n===10?"All 10 positions are done":`${n} of 10 positions are done`}</h1><p>Send the results file to the person running the recording. Then open the keyboard's app so today's typing uploads.</p>
+  <button id="share">Send results</button><button class="alt" id="dl">Save the file</button><p class="note" id="msg" role="status" hidden></p>
+  <details style="margin:16px 0"><summary>Neither button works?</summary><p class="small" style="margin-top:8px">Copy this text and send it.</p><textarea readonly id="raw"></textarea></details>
+  <ul class="done">${order().map(r=>`<li><span>${title(r)}, ${BODY[r.body].toLowerCase()}</span><b>${good(r.id)?"Done":"Skipped"}</b></li>`).join("")}</ul>
+  <button class="alt" id="new">Delete from this phone and start again</button>`);
+  $("#raw").value=body;const say=t=>{$("#msg").textContent=t;$("#msg").hidden=false};
+  const file=()=>new File([body],name,{type:"application/json"}),txt=()=>new File([body],name.replace(".json",".txt"),{type:"text/plain"});
+  $("#dl").onclick=()=>{const u=URL.createObjectURL(file()),l=document.createElement("a");l.href=u;l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(u),5000);say("Saved to your downloads as "+name+". Send that file.")};
+  $("#share").onclick=async()=>{const f=[file(),txt()].find(f=>navigator.canShare&&navigator.canShare({files:[f]}));if(!f)return say("This browser can't send files from the page. Use Save the file instead.");try{await navigator.share({files:[f]})}catch(e){if(e.name!=="AbortError")say("Sending didn't work. Use Save the file instead.")}};
+  $("#new").onclick=()=>{if(confirm("Delete these results from this phone? Send them first if you haven't.")){try{localStorage.removeItem(KEY)}catch{}S=null;start()}};
+}
+if(S&&S.attempts){show(`<h1>Continue where you stopped?</h1><p>${ROUNDS.filter(r=>good(r.id)).length} of 10 positions are done.</p><button id="go">Continue</button><button class="alt" id="new">Delete and start again</button>`);$("#go").onclick=next;$("#new").onclick=()=>{if(confirm("Delete the saved results from this phone?")){localStorage.removeItem(KEY);S=null;start()}}}else start();
+</script></body></html>
