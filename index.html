@@ -21,8 +21,8 @@ input[type=text],select,textarea{width:100%;font:17px/1.4 system-ui,sans-serif;p
 button{font:600 17px system-ui,sans-serif;min-height:52px;width:100%;border-radius:12px;border:1.5px solid var(--go);background:var(--go);color:var(--goink);margin-top:10px;padding:10px 16px;touch-action:manipulation}
 button.alt{background:transparent;color:var(--go)}
 button:disabled{opacity:.45}
-.seg{display:flex;gap:8px;flex-wrap:wrap}.seg label{flex:1 1 40%;margin:0;font-weight:500}
-.seg input{position:absolute;opacity:0}.seg span{display:block;text-align:center;padding:12px 8px;border:1.5px solid var(--line);border-radius:10px;background:var(--card)}
+.seg{display:flex;gap:8px;flex-wrap:wrap}.seg label{flex:1 1 30%;margin:0;font-weight:500}
+.four .seg label{flex-basis:40%}.seg input{position:absolute;opacity:0}.seg span{display:block;text-align:center;padding:12px 8px;border:1.5px solid var(--line);border-radius:10px;background:var(--card)}
 .seg input:checked+span{border-color:var(--go);box-shadow:inset 0 0 0 1.5px var(--go);font-weight:650}
 .seg input:focus-visible+span{outline:3px solid var(--go);outline-offset:2px}
 .check{display:flex;gap:10px;font-weight:500;align-items:flex-start}.check input{width:22px;height:22px;margin:1px 0 0;flex:none}
@@ -43,7 +43,7 @@ const GRIPS={right:"Right thumb",left:"Left thumb",two:"Two thumbs",index:"Index
 const BODY={sit:"Sitting, phone in your hand",table:"Sitting, phone flat on a table",back:"Lying on your back"};
 const ROUNDS=[["sit","right"],["sit","left"],["sit","two"],["sit","index"],["table","index"],["back","right"],["back","left"],["back","two"],["back","index"],["sit","usual"]].map((r,i)=>({id:i+1,body:r[0],grip:r[1]}));
 const HOW={right:"Hold the phone in your right hand. Type only with your right thumb.",left:"Hold the phone in your left hand. Type only with your left thumb.",two:"Hold the phone in both hands. Type with both thumbs.",index:"Hold the phone in one hand. Type with the index finger of the other hand.",usual:"Hold the phone and type the way you normally do.",table:"Leave the phone on the table. Type with one index finger."};
-const MIN_LETTERS=120,MIN_SPACES=15,REST_S=10,KEY="grip-recorder-2";
+const MIN_LETTERS=120,MIN_SPACES=15,REST_S=10,KEY="grip-recorder-3";
 const app=document.getElementById("app");
 let S=load();
 function load(){try{return JSON.parse(localStorage.getItem(KEY))}catch{return null}}
@@ -80,15 +80,16 @@ const val=n=>(app.querySelector(`input[name=${n}]:checked`)||{}).value;
 
 function start(){
   show(`<h1>Record how you hold your phone</h1><p>You type the same four sentences in 10 positions. It takes about 20 minutes, and the page shows you each one. You need a chair, a table, and a bed or couch.</p>
-  <fieldset><legend>Which hand do you write with?</legend>${seg("handed",{right:"Right",left:"Left"})}</fieldset>
+  <fieldset><legend>Which is your dominant hand?</legend>${seg("dominant",{right:"Right",left:"Left"})}</fieldset>
+  <fieldset><legend>Which hand do you usually type with on your phone?</legend>${seg("phonehand",{right:"Right",left:"Left",both:"Both"})}</fieldset>
   <label class="check"><input type="checkbox" id="kb"><span>The keyboard you were asked to use is on and set to English</span></label>
   <p class="note" id="err" role="alert" hidden></p><button id="go">Start with a practice round</button>
   <p class="soft small" style="margin-top:14px">This page keeps your answers, the times and the number of letters. It does not keep what you type, and it sends nothing by itself. The keyboard records as it normally does.</p>`);
   app.querySelectorAll("input").forEach(x=>x.addEventListener("input",()=>{const e=$("#err");if(e)e.hidden=true}));
   $("#go").onclick=()=>{
-    const miss=!val("handed")?"Choose the hand you write with.":!$("#kb").checked?"Switch to the keyboard you were asked to use, then tick the box.":"";
+    const miss=!val("dominant")?"Choose your dominant hand.":!val("phonehand")?"Choose the hand you usually type with on your phone.":!$("#kb").checked?"Switch to the keyboard you were asked to use, then tick the box.":"";
     if(miss){$("#err").textContent=miss;$("#err").hidden=false;return}
-    S={format:2,handed:val("handed"),tz_offset_min:-new Date().getTimezoneOffset(),system:/iPhone|iPad/.test(navigator.userAgent)?"ios":/Android/.test(navigator.userAgent)?"android":"other",started_ms:Date.now(),practised:false,order:draw(),attempts:[]};
+    S={format:3,dominant_hand:val("dominant"),usual_typing_hand:val("phonehand"),tz_offset_min:-new Date().getTimezoneOffset(),system:/iPhone|iPad/.test(navigator.userAgent)?"ios":/Android/.test(navigator.userAgent)?"android":"other",started_ms:Date.now(),practised:false,order:draw(),attempts:[]};
     S.saved=save();next();
   };
 }
@@ -135,7 +136,7 @@ function review(r,a){
   const short=a.letters<MIN_LETTERS||a.spaces<MIN_SPACES,ask=r.grip==="index"&&r.body!=="table";
   show(`${head(r)}<h1>Sentences done</h1>${short?`<p class="note">There was too little typing to use this one. Please repeat it.</p>`:""}
   ${ask?`<fieldset><legend>Which hand held the phone?</legend>${seg("hold",{left:"Left hand",right:"Right hand"})}</fieldset>`:""}
-  ${r.grip==="usual"?`<fieldset><legend>How did you type?</legend>${seg("used",GRIPS)}</fieldset>`:""}
+  ${r.grip==="usual"?`<fieldset><legend>How did you type?</legend><div class="four">${seg("used",GRIPS)}</div></fieldset>`:""}
   ${r.body==="table"?`<fieldset><legend>Which finger did you use?</legend>${seg("finger",{right:"Right index",left:"Left index"})}</fieldset>`:""}
   <p style="margin-top:16px">Did you keep the same grip and position all the way through?</p><p class="note" id="err" role="alert" hidden></p>
   ${short?"":'<button id="yes">Yes, continue</button>'}<button class="${short?"":"alt"}" id="redo">${short?"Repeat this position":"No, repeat this position"}</button>`);
