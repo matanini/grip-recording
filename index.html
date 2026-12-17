@@ -83,7 +83,7 @@ function start(){
   <fieldset><legend>Which is your dominant hand?</legend>${seg("dominant",{right:"Right",left:"Left"})}</fieldset>
   <fieldset><legend>Which hand do you usually type with on your phone?</legend>${seg("phonehand",{right:"Right",left:"Left",both:"Both"})}</fieldset>
   <label class="check"><input type="checkbox" id="kb"><span>The keyboard you were asked to use is on and set to English</span></label>
-  <p class="note" id="err" role="alert" hidden></p><button id="go">Start with a practice round</button>
+  <p class="note" id="err" role="alert" hidden></p><button id="go">Start</button>
   <p class="soft small" style="margin-top:14px">This page keeps your answers, the times and the number of letters. It does not keep what you type, and it sends nothing by itself. The keyboard records as it normally does.</p>`);
   app.querySelectorAll("input").forEach(x=>x.addEventListener("input",()=>{const e=$("#err");if(e)e.hidden=true}));
   $("#go").onclick=()=>{
@@ -105,11 +105,11 @@ function head(r){
 function brief(r){
   const how=r.body==="table"?HOW.table:HOW[r.grip];
   show(`${head(r)}<h1>${title(r)}</h1>${pic(r)}<p><b>${BODY[r.body]}.</b> ${how}</p><p class="soft">Keep this position until all four sentences are done. Type at your normal speed and don't tap word suggestions.</p>
-  <button id="go" disabled>Get into position</button>${r.id?'<button class="alt" id="skip">I can\'t do this one</button>':""}`);
+  <button id="go" disabled>Get into position</button><button class="alt" id="skip">${r.id?"I can't do this one":"Skip the practice"}</button>`);
   let left=REST_S;const b=$("#go");
   const t=setInterval(()=>{if(!b.isConnected)return clearInterval(t);left--;if(left<=0){clearInterval(t);b.disabled=false;b.textContent="I'm in position"}else b.textContent=`Get into position (${left})`},1000);
   b.onclick=()=>type(r);
-  if(r.id)$("#skip").onclick=()=>{S.attempts.push({round:r.id,body:r.body,grip:r.grip,status:"skipped",at_ms:Date.now()});save();next()};
+  $("#skip").onclick=()=>{if(!r.id)S.practised="skipped";else S.attempts.push({round:r.id,body:r.body,grip:r.grip,status:"skipped",at_ms:Date.now()});save();next()};
 }
 function type(r){
   const a={round:r.id,body:r.body,grip:r.grip,shown_ms:Date.now(),focus_ms:null,first_input_ms:null,last_input_ms:null,end_ms:null,sentence_ms:[],letters:0,spaces:0,deletes:0,multi_char_inserts:0,keyboard_closed:0,left_page:0};
