@@ -153,9 +153,9 @@ function finish(){
   <ul class="done">${order().map(r=>`<li><span>${title(r)}, ${BODY[r.body].toLowerCase()}</span><b>${good(r.id)?"Done":"Skipped"}</b></li>`).join("")}</ul>
   <button class="alt" id="new">Delete from this phone and start again</button>`);
   $("#raw").value=body;const say=t=>{$("#msg").textContent=t;$("#msg").hidden=false};
-  const file=()=>new File([body],name,{type:"application/json"}),txt=()=>new File([body],name.replace(".json",".txt"),{type:"text/plain"});
-  $("#dl").onclick=()=>{const u=URL.createObjectURL(file()),l=document.createElement("a");l.href=u;l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(u),5000);say("Saved to your downloads as "+name+". Send that file.")};
-  $("#share").onclick=async()=>{const f=[file(),txt()].find(f=>navigator.canShare&&navigator.canShare({files:[f]}));if(!f)return say("This browser can't send files from the page. Use Save the file instead.");try{await navigator.share({files:[f]})}catch(e){if(e.name!=="AbortError")say("Sending didn't work. Use Save the file instead.")}};
+  const txt=()=>new File([body],name.replace(".json",".txt"),{type:"text/plain"});
+  $("#dl").onclick=()=>{const u=URL.createObjectURL(new Blob([body],{type:"application/json"})),l=document.createElement("a");l.href=u;l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(u),5000);say("Saved to your downloads as "+name+". Send that file.")};
+  $("#share").onclick=async()=>{const f=txt();if(!(navigator.canShare&&navigator.canShare({files:[f]})))return say("This browser can't send files from the page. Use Save the file instead.");try{await navigator.share({files:[f]})}catch(e){if(e.name!=="AbortError")say(`Sending didn't work (${e.name}). Use Save the file instead.`)}};
   $("#new").onclick=()=>{if(confirm("Delete these results from this phone? Send them first if you haven't.")){try{localStorage.removeItem(KEY)}catch{}S=null;start()}};
 }
 if(S&&S.attempts){show(`<h1>Continue where you stopped?</h1><p>${ROUNDS.filter(r=>good(r.id)).length} of 10 positions are done.</p><button id="go">Continue</button><button class="alt" id="new">Delete and start again</button>`);$("#go").onclick=next;$("#new").onclick=()=>{if(confirm("Delete the saved results from this phone?")){localStorage.removeItem(KEY);S=null;start()}}}else start();
