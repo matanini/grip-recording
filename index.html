@@ -21,6 +21,7 @@ input[type=text],select,textarea{width:100%;font:17px/1.4 system-ui,sans-serif;p
 button{font:600 17px system-ui,sans-serif;min-height:52px;width:100%;border-radius:12px;border:1.5px solid var(--go);background:var(--go);color:var(--goink);margin-top:10px;padding:10px 16px;touch-action:manipulation}
 button.alt{background:transparent;color:var(--go)}
 button:disabled{opacity:.45}
+.lang{display:flex;justify-content:flex-end;margin:0 0 4px}.lang button{width:auto;min-height:40px;margin:0;padding:6px 14px;font-size:15px}
 .seg{display:flex;gap:8px;flex-wrap:wrap}.seg label{flex:1 1 30%;margin:0;font-weight:500}
 .four .seg label{flex-basis:40%}.seg input{position:absolute;opacity:0}.seg span{display:block;text-align:center;padding:12px 8px;border:1.5px solid var(--line);border-radius:10px;background:var(--card)}
 .seg input:checked+span{border-color:var(--go);box-shadow:inset 0 0 0 1.5px var(--go);font-weight:650}
@@ -31,30 +32,90 @@ button:disabled{opacity:.45}
 .say{font-size:22px;line-height:1.3;font-weight:600;margin:4px 0 10px;overflow-wrap:break-word}
 textarea{height:92px;resize:none}
 .note{background:var(--warnbg);color:var(--warn);padding:10px 12px;border-radius:10px;margin:10px 0}
-ol,ul{padding-left:22px;margin:0 0 14px}li{margin:5px 0}
-.done li{list-style:none;margin-left:-22px;display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:8px 0}
+ol,ul{padding-inline-start:22px;margin:0 0 14px}li{margin:5px 0}
+.done li{list-style:none;margin-inline-start:-22px;display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:8px 0}
 </style>
 </head>
 <body><main id="app"></main>
 <script>
 "use strict";
-const SENTENCES=["the quick brown fox jumps over the lazy dog","my watch fell in the water near the old bridge","please call me back when you get a chance today","we are going to the beach this weekend if it is sunny"];
-const GRIPS={right:"Right thumb",left:"Left thumb",two:"Two thumbs",index:"Index finger"};
-const BODY={sit:"Sitting, phone in your hand",table:"Sitting, phone flat on a table",back:"Lying on your back"};
+const SENTENCES={
+  en:["the quick brown fox jumps over the lazy dog","my watch fell in the water near the old bridge","please call me back when you get a chance today","we are going to the beach this weekend if it is sunny"],
+  he:["הילדים שיחקו בכדור בגן הציבורי הגדול ליד הבית שלנו","השעון שלי נפל למים ליד הגשר הישן במרכז העיר","אפשר לחזור אליי כשיהיה לכם זמן פנוי במהלך היום","אנחנו נוסעים לים בסוף השבוע אם מזג האוויר יהיה נעים"]};
+const TEXT={
+en:{doc:"Grip recording",other:"he",otherName:"עברית",
+  grips:{right:"Right thumb",left:"Left thumb",two:"Two thumbs",index:"Index finger"},
+  body:{sit:"Sitting, phone in your hand",table:"Sitting, phone flat on a table",back:"Lying on your back"},
+  how:{right:"Hold the phone in your right hand. Type only with your right thumb.",left:"Hold the phone in your left hand. Type only with your left thumb.",two:"Hold the phone in both hands. Type with both thumbs.",index:"Hold the phone in one hand. Type with the index finger of the other hand.",usual:"Hold the phone and type the way you normally do.",table:"Leave the phone on the table. Type with one index finger."},
+  practice:"Practice",usual:"Your usual grip",
+  startH:"Record how you hold your phone",intro:"You type the same four sentences in 10 positions. It takes about 20 minutes, and the page shows you each one. You need a chair, a table, and a bed or couch.",
+  dominantQ:"Which is your dominant hand?",phoneQ:"Which hand do you usually type with on your phone?",typingQ:"Which language will you type in?",
+  right:"Right",left:"Left",both:"Both",langs:{en:"English",he:"Hebrew"},
+  kb:"The keyboard you were asked to use is on and set to the language you chose",start:"Start",
+  privacy:"This page keeps your answers, the times and the number of letters. It does not keep what you type, and it sends nothing by itself. The keyboard records as it normally does.",
+  errDominant:"Choose your dominant hand.",errPhone:"Choose the hand you usually type with on your phone.",errTyping:"Choose the language you will type in.",errKb:"Switch to the keyboard you were asked to use, then tick the box.",
+  practiceHead:"Practice, not used",pos:n=>`Position ${n} of 10`,
+  keep:"Keep this position until all four sentences are done. Type at your normal speed and don't tap word suggestions.",
+  getIn:"Get into position",getInN:n=>`Get into position (${n})`,inPos:"I'm in position",cant:"I can't do this one",skipPractice:"Skip the practice",
+  sentence:n=>`Sentence ${n} of 4`,placeholder:"Tap here and type",pressEnter:"Press Enter after each sentence.",
+  kbClosed:"The keyboard closed. Tap the box and carry on in the same position.",tooShortLine:"That looks short. Finish the sentence, then press Enter.",
+  practiceDone:"Practice done",practiceDoneP:"Every position works the same way. The keyboard stays closed for 10 seconds between positions.",firstPos:"Go to the first position",
+  sentencesDone:"Sentences done",tooLittle:"There was too little typing to use this one. Please repeat it.",
+  holdQ:"Which hand held the phone?",hold:{left:"Left hand",right:"Right hand"},usedQ:"How did you type?",fingerQ:"Which finger did you use?",finger:{right:"Right index",left:"Left index"},
+  sameQ:"Did you keep the same grip and position all the way through?",answerFirst:"Answer the question above first.",
+  yes:"Yes, continue",repeat:"Repeat this position",noRepeat:"No, repeat this position",
+  allDone:"All 10 positions are done",nDone:n=>`${n} of 10 positions are done`,
+  sendP:"Send the results file to the person running the recording. Then open the keyboard's app so today's typing uploads.",
+  send:"Send results",saveFile:"Save the file",neither:"Neither button works?",copy:"Copy this text and send it.",
+  done:"Done",skipped:"Skipped",deleteRestart:"Delete from this phone and start again",
+  saved:n=>`Saved to your downloads as ${n}. Send that file.`,cantShare:"This browser can't send files from the page. Use Save the file instead.",shareFail:e=>`Sending didn't work (${e}). Use Save the file instead.`,
+  confirmDelete:"Delete these results from this phone? Send them first if you haven't.",
+  resumeH:"Continue where you stopped?",resumeP:n=>`${n} of 10 positions are done.`,cont:"Continue",delStart:"Delete and start again",confirmSaved:"Delete the saved results from this phone?"},
+he:{doc:"הקלטת אחיזה",other:"en",otherName:"English",
+  grips:{right:"אגודל ימין",left:"אגודל שמאל",two:"שני אגודלים",index:"אצבע מורה"},
+  body:{sit:"בישיבה, הטלפון ביד",table:"בישיבה, הטלפון מונח על שולחן",back:"בשכיבה על הגב"},
+  how:{right:"להחזיק את הטלפון ביד ימין ולהקליד רק עם האגודל הימני.",left:"להחזיק את הטלפון ביד שמאל ולהקליד רק עם האגודל השמאלי.",two:"להחזיק את הטלפון בשתי הידיים ולהקליד עם שני האגודלים.",index:"להחזיק את הטלפון ביד אחת ולהקליד עם האצבע המורה של היד השנייה.",usual:"להחזיק את הטלפון ולהקליד כמו בדרך כלל.",table:"להשאיר את הטלפון על השולחן ולהקליד עם אצבע מורה אחת."},
+  practice:"תרגול",usual:"האחיזה הרגילה שלך",
+  startH:"הקלטה של אחיזת הטלפון",intro:"מקלידים את אותם ארבעה משפטים ב־10 תנוחות. זה לוקח כ־20 דקות, והעמוד מציג כל תנוחה בתורה. צריך כיסא, שולחן, ומיטה או ספה.",
+  dominantQ:"מהי היד הדומיננטית שלך?",phoneQ:"באיזו יד בדרך כלל מקלידים אצלך בטלפון?",typingQ:"באיזו שפה להקליד?",
+  right:"ימין",left:"שמאל",both:"שתיהן",langs:{en:"אנגלית",he:"עברית"},
+  kb:"המקלדת שהתבקשת להשתמש בה פעילה ומוגדרת לשפה שבחרת",start:"התחלה",
+  privacy:"העמוד שומר את התשובות שלך, את הזמנים ואת מספר האותיות. הוא לא שומר את מה שמוקלד ולא שולח שום דבר בעצמו. המקלדת מקליטה כרגיל.",
+  errDominant:"יש לבחור יד דומיננטית.",errPhone:"יש לבחור את היד שבה בדרך כלל מקלידים בטלפון.",errTyping:"יש לבחור שפת הקלדה.",errKb:"יש לעבור למקלדת שהתבקשת להשתמש בה ולסמן את התיבה.",
+  practiceHead:"תרגול, לא נכלל בניתוח",pos:n=>`תנוחה ${n} מתוך 10`,
+  keep:"יש להישאר בתנוחה הזו עד סוף ארבעת המשפטים. להקליד בקצב הרגיל, בלי לבחור הצעות מילים.",
+  getIn:"להיכנס לתנוחה",getInN:n=>`להיכנס לתנוחה (${n})`,inPos:"אני בתנוחה",cant:"התנוחה הזו לא מתאפשרת לי",skipPractice:"דילוג על התרגול",
+  sentence:n=>`משפט ${n} מתוך 4`,placeholder:"להקיש כאן ולהקליד",pressEnter:"בסוף כל משפט יש ללחוץ Enter.",
+  kbClosed:"המקלדת נסגרה. יש להקיש על התיבה ולהמשיך באותה תנוחה.",tooShortLine:"זה נראה קצר. יש לסיים את המשפט ואז ללחוץ Enter.",
+  practiceDone:"התרגול הסתיים",practiceDoneP:"כל התנוחות עובדות באותה צורה. בין תנוחה לתנוחה המקלדת נשארת סגורה 10 שניות.",firstPos:"לתנוחה הראשונה",
+  sentencesDone:"המשפטים הוקלדו",tooLittle:"ההקלדה הייתה קצרה מדי לשימוש. יש לחזור על התנוחה.",
+  holdQ:"איזו יד החזיקה את הטלפון?",hold:{left:"יד שמאל",right:"יד ימין"},usedQ:"איך הקלדת?",fingerQ:"באיזו אצבע השתמשת?",finger:{right:"מורה ימין",left:"מורה שמאל"},
+  sameQ:"האם האחיזה והתנוחה נשארו זהות לאורך כל ההקלדה?",answerFirst:"יש לענות קודם על השאלה למעלה.",
+  yes:"כן, להמשיך",repeat:"לחזור על התנוחה",noRepeat:"לא, לחזור על התנוחה",
+  allDone:"כל 10 התנוחות הושלמו",nDone:n=>`${n} מתוך 10 תנוחות הושלמו`,
+  sendP:"יש לשלוח את קובץ התוצאות למי שאחראי על ההקלטה, ואז לפתוח את האפליקציה של המקלדת כדי שההקלדה של היום תועלה.",
+  send:"שליחת התוצאות",saveFile:"שמירת הקובץ",neither:"אף כפתור לא עובד?",copy:"אפשר להעתיק את הטקסט הזה ולשלוח אותו.",
+  done:"בוצע",skipped:"דולג",deleteRestart:"מחיקה מהטלפון והתחלה מחדש",
+  saved:n=>`הקובץ נשמר בהורדות בשם ${n}. יש לשלוח אותו.`,cantShare:"הדפדפן הזה לא יכול לשלוח קבצים מהעמוד. אפשר להשתמש בשמירת הקובץ במקום.",shareFail:e=>`השליחה לא הצליחה (${e}). אפשר להשתמש בשמירת הקובץ במקום.`,
+  confirmDelete:"למחוק את התוצאות מהטלפון? כדאי לשלוח אותן קודם, אם עוד לא נשלחו.",
+  resumeH:"להמשיך מאיפה שהפסקת?",resumeP:n=>`${n} מתוך 10 תנוחות הושלמו.`,cont:"המשך",delStart:"מחיקה והתחלה מחדש",confirmSaved:"למחוק את התוצאות השמורות מהטלפון?"}};
 const ROUNDS=[["sit","right"],["sit","left"],["sit","two"],["sit","index"],["table","index"],["back","right"],["back","left"],["back","two"],["back","index"],["sit","usual"]].map((r,i)=>({id:i+1,body:r[0],grip:r[1]}));
-const HOW={right:"Hold the phone in your right hand. Type only with your right thumb.",left:"Hold the phone in your left hand. Type only with your left thumb.",two:"Hold the phone in both hands. Type with both thumbs.",index:"Hold the phone in one hand. Type with the index finger of the other hand.",usual:"Hold the phone and type the way you normally do.",table:"Leave the phone on the table. Type with one index finger."};
-const MIN_LETTERS=120,MIN_SPACES=15,REST_S=10,KEY="grip-recorder-3";
+const MIN_LETTERS=120,MIN_SPACES=15,REST_S=10,KEY="grip-recorder-3",UI_KEY="grip-recorder-ui";
 const app=document.getElementById("app");
-let S=load();
+let S=load(),UI=uiLang(),T=TEXT[UI];
 function load(){try{return JSON.parse(localStorage.getItem(KEY))}catch{return null}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch{return false}}
+function uiLang(){let l=null;try{l=localStorage.getItem(UI_KEY)}catch{}return TEXT[l]?l:/^he|^iw/i.test(navigator.language||"")?"he":"en"}
+function setUi(l){UI=l;T=TEXT[l];try{localStorage.setItem(UI_KEY,l)}catch{}document.documentElement.lang=l;document.documentElement.dir=l==="he"?"rtl":"ltr";document.title=T.doc;if(S&&S.attempts){S.ui_lang=l;save()}}
+const typing=()=>S.typing_lang||"en";
 function show(h){app.innerHTML=h;scrollTo(0,0)}
 const $=q=>app.querySelector(q);
 const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const draw=()=>mix(["sit","table","back"]).flatMap(b=>mix(ROUNDS.filter(r=>r.body===b))).map(r=>r.id);
 const order=()=>S.order.map(id=>ROUNDS.find(r=>r.id===id));
 const good=id=>S.attempts.some(a=>a.round===id&&a.status==="ok");
-const title=r=>r.id===0?"Practice":r.grip==="usual"?"Your usual grip":GRIPS[r.grip];
+const title=r=>r.id===0?T.practice:r.grip==="usual"?T.usual:T.grips[r.grip];
+const langBtn=()=>`<div class="lang"><button class="alt" id="ui" lang="${T.other}">${T.otherName}</button></div>`;
 
 function pic(r){
   const g=r.body==="table"?"index":r.grip,sk='fill="var(--hand)" stroke="var(--handline)" stroke-width="2" stroke-linejoin="round"';
@@ -73,23 +134,26 @@ function pic(r){
     sit:`<path d="M42 60V170M42 125H92V170" ${th}/><circle cx="66" cy="38" r="14" fill="var(--ink)"/><path d="M62 64V114H104V166H116M62 74L82 94L104 84" ${ln}/><path d="M106 88L114 70" ${ph}/>`,
     table:`<path d="M30 60V170M30 125H76V170M94 98H154M146 98V170" ${th}/><circle cx="54" cy="38" r="14" fill="var(--ink)"/><path d="M50 64V114H90V166H102M50 74L76 92L112 88" ${ln}/><path d="M112 93H136" ${ph}/>`,
     back:`<path d="M8 140H152M12 140V160M148 140V160" ${th}/><rect x="10" y="118" width="32" height="16" rx="7" fill="var(--soft)"/><circle cx="32" cy="104" r="14" fill="var(--ink)"/><path d="M54 122H104L120 100L138 128M58 120L66 82L50 66" ${ln}/><path d="M36 66L56 58" ${ph}/>`};
-  return `<div class="pics"><svg viewBox="0 10 160 180" role="img" aria-label="${BODY[r.body]}">${bodies[r.body]}</svg><svg viewBox="0 10 160 180" role="img" aria-label="${title(r)}">${back}${phone}${front}</svg></div>`;
+  return `<div class="pics" dir="ltr"><svg viewBox="0 10 160 180" role="img" aria-label="${T.body[r.body]}">${bodies[r.body]}</svg><svg viewBox="0 10 160 180" role="img" aria-label="${title(r)}">${back}${phone}${front}</svg></div>`;
 }
 function seg(name,opts){return `<div class="seg">${Object.entries(opts).map(([v,t])=>`<label><input type="radio" name="${name}" value="${v}"><span>${t}</span></label>`).join("")}</div>`}
 const val=n=>(app.querySelector(`input[name=${n}]:checked`)||{}).value;
 
 function start(){
-  show(`<h1>Record how you hold your phone</h1><p>You type the same four sentences in 10 positions. It takes about 20 minutes, and the page shows you each one. You need a chair, a table, and a bed or couch.</p>
-  <fieldset><legend>Which is your dominant hand?</legend>${seg("dominant",{right:"Right",left:"Left"})}</fieldset>
-  <fieldset><legend>Which hand do you usually type with on your phone?</legend>${seg("phonehand",{right:"Right",left:"Left",both:"Both"})}</fieldset>
-  <label class="check"><input type="checkbox" id="kb"><span>The keyboard you were asked to use is on and set to English</span></label>
-  <p class="note" id="err" role="alert" hidden></p><button id="go">Start</button>
-  <p class="soft small" style="margin-top:14px">This page keeps your answers, the times and the number of letters. It does not keep what you type, and it sends nothing by itself. The keyboard records as it normally does.</p>`);
+  show(`${langBtn()}<h1>${T.startH}</h1><p>${T.intro}</p>
+  <fieldset><legend>${T.dominantQ}</legend>${seg("dominant",{right:T.right,left:T.left})}</fieldset>
+  <fieldset><legend>${T.phoneQ}</legend>${seg("phonehand",{right:T.right,left:T.left,both:T.both})}</fieldset>
+  <fieldset><legend>${T.typingQ}</legend>${seg("typing",T.langs)}</fieldset>
+  <label class="check"><input type="checkbox" id="kb"><span>${T.kb}</span></label>
+  <p class="note" id="err" role="alert" hidden></p><button id="go">${T.start}</button>
+  <p class="soft small" style="margin-top:14px">${T.privacy}</p>`);
   app.querySelectorAll("input").forEach(x=>x.addEventListener("input",()=>{const e=$("#err");if(e)e.hidden=true}));
+  $("#ui").onclick=()=>{const keep={dominant:val("dominant"),phonehand:val("phonehand"),typing:val("typing")},kb=$("#kb").checked;setUi(T.other);start();
+    for(const[n,v]of Object.entries(keep))if(v)$(`input[name=${n}][value=${v}]`).checked=true;$("#kb").checked=kb};
   $("#go").onclick=()=>{
-    const miss=!val("dominant")?"Choose your dominant hand.":!val("phonehand")?"Choose the hand you usually type with on your phone.":!$("#kb").checked?"Switch to the keyboard you were asked to use, then tick the box.":"";
+    const miss=!val("dominant")?T.errDominant:!val("phonehand")?T.errPhone:!val("typing")?T.errTyping:!$("#kb").checked?T.errKb:"";
     if(miss){$("#err").textContent=miss;$("#err").hidden=false;return}
-    S={format:3,dominant_hand:val("dominant"),usual_typing_hand:val("phonehand"),tz_offset_min:-new Date().getTimezoneOffset(),system:/iPhone|iPad/.test(navigator.userAgent)?"ios":/Android/.test(navigator.userAgent)?"android":"other",started_ms:Date.now(),practised:false,order:draw(),attempts:[]};
+    S={format:4,ui_lang:UI,typing_lang:val("typing"),dominant_hand:val("dominant"),usual_typing_hand:val("phonehand"),tz_offset_min:-new Date().getTimezoneOffset(),system:/iPhone|iPad/.test(navigator.userAgent)?"ios":/Android/.test(navigator.userAgent)?"android":"other",started_ms:Date.now(),practised:false,order:draw(),attempts:[]};
     S.saved=save();next();
   };
 }
@@ -99,64 +163,71 @@ function next(){
   r?brief(r):finish();
 }
 function head(r){
-  if(!r.id)return `<p class="soft small">Practice, not used</p>`;
-  const n=order().indexOf(r);return `<p class="soft small" style="margin:0">Position ${n+1} of 10</p><div class="bar"><i style="width:${n*10}%"></i></div>`;
+  if(!r.id)return `<p class="soft small">${T.practiceHead}</p>`;
+  const n=order().indexOf(r);return `<p class="soft small" style="margin:0">${T.pos(n+1)}</p><div class="bar"><i style="width:${n*10}%"></i></div>`;
 }
 function brief(r){
-  const how=r.body==="table"?HOW.table:HOW[r.grip];
-  show(`${head(r)}<h1>${title(r)}</h1>${pic(r)}<p><b>${BODY[r.body]}.</b> ${how}</p><p class="soft">Keep this position until all four sentences are done. Type at your normal speed and don't tap word suggestions.</p>
-  <button id="go" disabled>Get into position</button><button class="alt" id="skip">${r.id?"I can't do this one":"Skip the practice"}</button>`);
+  const how=r.body==="table"?T.how.table:T.how[r.grip];
+  show(`${head(r)}<h1>${title(r)}</h1>${pic(r)}<p><b>${T.body[r.body]}.</b> ${how}</p><p class="soft">${T.keep}</p>
+  <button id="go" disabled>${T.getIn}</button><button class="alt" id="skip">${r.id?T.cant:T.skipPractice}</button>`);
   let left=REST_S;const b=$("#go");
-  const t=setInterval(()=>{if(!b.isConnected)return clearInterval(t);left--;if(left<=0){clearInterval(t);b.disabled=false;b.textContent="I'm in position"}else b.textContent=`Get into position (${left})`},1000);
+  const t=setInterval(()=>{if(!b.isConnected)return clearInterval(t);left--;if(left<=0){clearInterval(t);b.disabled=false;b.textContent=T.inPos}else b.textContent=T.getInN(left)},1000);
   b.onclick=()=>type(r);
   $("#skip").onclick=()=>{if(!r.id)S.practised="skipped";else S.attempts.push({round:r.id,body:r.body,grip:r.grip,status:"skipped",at_ms:Date.now()});save();next()};
 }
 function type(r){
+  const L=typing(),SENT=SENTENCES[L],dir=L==="he"?"rtl":"ltr";
   const a={round:r.id,body:r.body,grip:r.grip,shown_ms:Date.now(),focus_ms:null,first_input_ms:null,last_input_ms:null,end_ms:null,sentence_ms:[],letters:0,spaces:0,deletes:0,multi_char_inserts:0,keyboard_closed:0,left_page:0};
-  show(`<p class="soft small" style="margin:0" id="n">Sentence 1 of 4</p><p class="say" id="s"></p><textarea id="t" aria-labelledby="s" enterkeyhint="next" placeholder="Tap here and type"></textarea><p class="soft small" id="tip" role="status" style="margin-top:8px">Press Enter after each sentence.</p>`);
-  let i=0,from=0,over=false,prev="";const t=$("#t");$("#s").textContent=SENTENCES[0];
+  show(`<p class="soft small" style="margin:0" id="n">${T.sentence(1)}</p><p class="say" id="s" lang="${L}" dir="${dir}"></p><textarea id="t" lang="${L}" dir="${dir}" aria-labelledby="s" enterkeyhint="next" placeholder="${T.placeholder}"></textarea><p class="soft small" id="tip" role="status" style="margin-top:8px">${T.pressEnter}</p>`);
+  let i=0,from=0,over=false,prev="";const t=$("#t");$("#s").textContent=SENT[0];
   const away=()=>{if(document.hidden&&!over)a.left_page++};document.addEventListener("visibilitychange",away);
   t.onfocus=()=>{a.focus_ms??=Date.now()};
-  t.onblur=()=>{if(!over){a.keyboard_closed++;$("#tip").textContent="The keyboard closed. Tap the box and carry on in the same position."}};
+  t.onblur=()=>{if(!over){a.keyboard_closed++;$("#tip").textContent=T.kbClosed}};
   t.onpaste=e=>e.preventDefault();
   t.oninput=()=>{
     const now=Date.now(),v=t.value,d=v.length-prev.length;a.first_input_ms??=now;a.last_input_ms=now;
     if(d<0){a.deletes++;from=Math.min(from,v.length)}else if(d>1)a.multi_char_inserts++;
     prev=v;
     const nl=v.indexOf("\n",from);if(nl<0)return;
-    if(v.slice(from,nl).trim().length<SENTENCES[i].length*.7){$("#tip").textContent="That looks short. Finish the sentence, then press Enter.";const p=v.slice(0,nl)+v.slice(nl+1);t.value=p;prev=p;t.setSelectionRange(p.length,p.length);return}
+    if(v.slice(from,nl).trim().length<SENT[i].length*.7){$("#tip").textContent=T.tooShortLine;const p=v.slice(0,nl)+v.slice(nl+1);t.value=p;prev=p;t.setSelectionRange(p.length,p.length);return}
     a.sentence_ms.push(now);from=nl+1;i++;
-    if(i<SENTENCES.length){$("#s").textContent=SENTENCES[i];$("#n").textContent=`Sentence ${i+1} of 4`;$("#tip").textContent="Press Enter after each sentence.";t.scrollTop=t.scrollHeight;return}
+    if(i<SENT.length){$("#s").textContent=SENT[i];$("#n").textContent=T.sentence(i+1);$("#tip").textContent=T.pressEnter;t.scrollTop=t.scrollHeight;return}
     over=true;a.letters=(v.match(/\p{L}/gu)||[]).length;a.spaces=(v.match(/ /g)||[]).length;
     t.blur();t.value="";a.end_ms=Date.now();document.removeEventListener("visibilitychange",away);review(r,a);
   };
 }
 function review(r,a){
-  if(!r.id){S.practised=true;save();show(`<h1>Practice done</h1><p>Every position works the same way. The keyboard stays closed for 10 seconds between positions.</p><button id="go">Go to the first position</button>`);$("#go").onclick=next;return}
+  if(!r.id){S.practised=true;save();show(`<h1>${T.practiceDone}</h1><p>${T.practiceDoneP}</p><button id="go">${T.firstPos}</button>`);$("#go").onclick=next;return}
   const short=a.letters<MIN_LETTERS||a.spaces<MIN_SPACES,ask=r.grip==="index"&&r.body!=="table";
-  show(`${head(r)}<h1>Sentences done</h1>${short?`<p class="note">There was too little typing to use this one. Please repeat it.</p>`:""}
-  ${ask?`<fieldset><legend>Which hand held the phone?</legend>${seg("hold",{left:"Left hand",right:"Right hand"})}</fieldset>`:""}
-  ${r.grip==="usual"?`<fieldset><legend>How did you type?</legend><div class="four">${seg("used",GRIPS)}</div></fieldset>`:""}
-  ${r.body==="table"?`<fieldset><legend>Which finger did you use?</legend>${seg("finger",{right:"Right index",left:"Left index"})}</fieldset>`:""}
-  <p style="margin-top:16px">Did you keep the same grip and position all the way through?</p><p class="note" id="err" role="alert" hidden></p>
-  ${short?"":'<button id="yes">Yes, continue</button>'}<button class="${short?"":"alt"}" id="redo">${short?"Repeat this position":"No, repeat this position"}</button>`);
+  show(`${head(r)}<h1>${T.sentencesDone}</h1>${short?`<p class="note">${T.tooLittle}</p>`:""}
+  ${ask?`<fieldset><legend>${T.holdQ}</legend>${seg("hold",T.hold)}</fieldset>`:""}
+  ${r.grip==="usual"?`<fieldset><legend>${T.usedQ}</legend><div class="four">${seg("used",T.grips)}</div></fieldset>`:""}
+  ${r.body==="table"?`<fieldset><legend>${T.fingerQ}</legend>${seg("finger",T.finger)}</fieldset>`:""}
+  <p style="margin-top:16px">${T.sameQ}</p><p class="note" id="err" role="alert" hidden></p>
+  ${short?"":`<button id="yes">${T.yes}</button>`}<button class="${short?"":"alt"}" id="redo">${short?T.repeat:T.noRepeat}</button>`);
   const keep=st=>{a.status=st;a.holding_hand=val("hold")||(r.body==="table"?"none":r.grip==="two"?"both":r.grip==="right"||r.grip==="left"?r.grip:null);a.used_grip=val("used")||(r.grip==="usual"?null:r.grip);a.finger=val("finger")||null;S.attempts.push(a);save()};
-  if(!short)$("#yes").onclick=()=>{if((ask&&!val("hold"))||(r.grip==="usual"&&!val("used"))||(r.body==="table"&&!val("finger"))){$("#err").textContent="Answer the question above first.";$("#err").hidden=false;return}keep("ok");next()};
+  if(!short)$("#yes").onclick=()=>{if((ask&&!val("hold"))||(r.grip==="usual"&&!val("used"))||(r.body==="table"&&!val("finger"))){$("#err").textContent=T.answerFirst;$("#err").hidden=false;return}keep("ok");next()};
   $("#redo").onclick=()=>{keep(short?"too_short":"mixed");brief(r)};
 }
 function finish(){
   S.finished_ms??=Date.now();save();
-  const n=ROUNDS.filter(r=>good(r.id)).length,d=new Date(S.started_ms),two=x=>String(x).padStart(2,"0"),name=`grip_${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}_${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}.json`,body=JSON.stringify(S,null,1);
-  show(`<h1>${n===10?"All 10 positions are done":`${n} of 10 positions are done`}</h1><p>Send the results file to the person running the recording. Then open the keyboard's app so today's typing uploads.</p>
-  <button id="share">Send results</button><button class="alt" id="dl">Save the file</button><p class="note" id="msg" role="status" hidden></p>
-  <details style="margin:16px 0"><summary>Neither button works?</summary><p class="small" style="margin-top:8px">Copy this text and send it.</p><textarea readonly id="raw"></textarea></details>
-  <ul class="done">${order().map(r=>`<li><span>${title(r)}, ${BODY[r.body].toLowerCase()}</span><b>${good(r.id)?"Done":"Skipped"}</b></li>`).join("")}</ul>
-  <button class="alt" id="new">Delete from this phone and start again</button>`);
+  const n=ROUNDS.filter(r=>good(r.id)).length,d=new Date(S.started_ms),two=x=>String(x).padStart(2,"0"),name=`grip_${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}_${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}_${typing()}.json`,body=JSON.stringify(S,null,1);
+  show(`<h1>${n===10?T.allDone:T.nDone(n)}</h1><p>${T.sendP}</p>
+  <button id="share">${T.send}</button><button class="alt" id="dl">${T.saveFile}</button><p class="note" id="msg" role="status" hidden></p>
+  <details style="margin:16px 0"><summary>${T.neither}</summary><p class="small" style="margin-top:8px">${T.copy}</p><textarea readonly id="raw" dir="ltr"></textarea></details>
+  <ul class="done">${order().map(r=>`<li><span>${title(r)}, ${T.body[r.body].toLowerCase()}</span><b>${good(r.id)?T.done:T.skipped}</b></li>`).join("")}</ul>
+  <button class="alt" id="new">${T.deleteRestart}</button>`);
   $("#raw").value=body;const say=t=>{$("#msg").textContent=t;$("#msg").hidden=false};
   const txt=()=>new File([body],name.replace(".json",".txt"),{type:"text/plain"});
-  $("#dl").onclick=()=>{const u=URL.createObjectURL(new Blob([body],{type:"application/json"})),l=document.createElement("a");l.href=u;l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(u),5000);say("Saved to your downloads as "+name+". Send that file.")};
-  $("#share").onclick=async()=>{const f=txt();if(!(navigator.canShare&&navigator.canShare({files:[f]})))return say("This browser can't send files from the page. Use Save the file instead.");try{await navigator.share({files:[f]})}catch(e){if(e.name!=="AbortError")say(`Sending didn't work (${e.name}). Use Save the file instead.`)}};
-  $("#new").onclick=()=>{if(confirm("Delete these results from this phone? Send them first if you haven't.")){try{localStorage.removeItem(KEY)}catch{}S=null;start()}};
+  $("#dl").onclick=()=>{const u=URL.createObjectURL(new Blob([body],{type:"application/json"})),l=document.createElement("a");l.href=u;l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(u),5000);say(T.saved(name))};
+  $("#share").onclick=async()=>{const f=txt();if(!(navigator.canShare&&navigator.canShare({files:[f]})))return say(T.cantShare);try{await navigator.share({files:[f]})}catch(e){if(e.name!=="AbortError")say(T.shareFail(e.name))}};
+  $("#new").onclick=()=>{if(confirm(T.confirmDelete)){try{localStorage.removeItem(KEY)}catch{}S=null;start()}};
 }
-if(S&&S.attempts){show(`<h1>Continue where you stopped?</h1><p>${ROUNDS.filter(r=>good(r.id)).length} of 10 positions are done.</p><button id="go">Continue</button><button class="alt" id="new">Delete and start again</button>`);$("#go").onclick=next;$("#new").onclick=()=>{if(confirm("Delete the saved results from this phone?")){localStorage.removeItem(KEY);S=null;start()}}}else start();
+function resume(){
+  show(`${langBtn()}<h1>${T.resumeH}</h1><p>${T.resumeP(ROUNDS.filter(r=>good(r.id)).length)}</p><button id="go">${T.cont}</button><button class="alt" id="new">${T.delStart}</button>`);
+  $("#ui").onclick=()=>{setUi(T.other);resume()};
+  $("#go").onclick=next;$("#new").onclick=()=>{if(confirm(T.confirmSaved)){try{localStorage.removeItem(KEY)}catch{}S=null;start()}};
+}
+setUi(UI);
+if(S&&S.attempts)resume();else start();
 </script></body></html>
